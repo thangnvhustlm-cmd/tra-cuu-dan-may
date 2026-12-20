@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tra cứu Định mức Năng suất Dán máy - Sông Lam Pack</title>
+  <style>
+    :root {
+      --navy: #0f3d7a;
+      --navy-dark: #092750;
+      --green: #15803d;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --warn-bg: #fef2f2;
+      --warn-border: #fca5a5;
+      --warn-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(90deg, var(--navy-dark), var(--navy));
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: 0.4px; }
+    header p { margin: 2px 0 0; font-size: 13px; opacity: 0.9; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn-refresh { background: var(--green); color: #fff; }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    main { max-width: 1360px; margin: 16px auto; padding: 0 14px 32px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .badge.err { background: var(--warn-bg); color: var(--warn-text); }
+    .search-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .search-row input {
+      flex: 1;
+      min-width: 240px;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 2px solid var(--navy);
+      border-radius: 8px;
+    }
+    .quick-row { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+    .chip {
+      background: #eff6ff;
+      color: var(--navy);
+      border: 1px solid #bfdbfe;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .report-title { margin: 0 0 4px; font-size: 18px; color: var(--navy-dark); text-transform: uppercase; }
+    .section-title { margin: 18px 0 8px; font-size: 15px; font-weight: 700; color: var(--navy); }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 1120px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #e2e8f0; color: #0f172a; font-weight: 700; position: sticky; top: 0; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-weight: 600;
+    }
+    .footer-note {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-weight: 700;
+      color: var(--navy-dark);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SÔNG LAM PACK</h1>
+      <p>Hệ thống tra cứu định mức năng suất – Khâu dán máy</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn-refresh" id="btnRefresh" type="button">Làm mới dữ liệu</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="status-bar">
+        <div id="syncStatus">Đang kết nối Google Sheets...</div>
+        <span class="badge" id="countBadge">File 1: 0 | File 2: 0</span>
+      </div>
+      <div class="search-row">
+        <input id="searchInput" type="text" placeholder="Nhập Tên sản phẩm HOẶC Mã sản phẩm (VD: Hộp thuốc nhỏ mắt Tovidex 6ml hoặc SLM-00733RRD-03-3b)" />
+        <button class="btn-primary" id="btnSearch" type="button">Tra cứu</button>
+        <button class="btn-secondary" id="btnClear" type="button">Xóa</button>
+      </div>
+      <div class="quick-row">
+        <span>Tra cứu nhanh:</span>
+        <button class="chip" type="button" data-q="Hộp thuốc nhỏ mắt Tovidex 6ml">Hộp thuốc nhỏ mắt Tovidex 6ml</button>
+        <button class="chip" type="button" data-q="SLM-00733RRD-03-3b">SLM-00733RRD-03-3b</button>
+      </div>
+    </section>
+
+    <section class="card" id="reportArea">
+      <p class="report-title">KẾT QUẢ TRA CỨU ĐỊNH MỨC – KHÂU DÁN MÁY</p>
+      <div class="section-title">ĐỊNH MỨC CẦN ĐẠT SAU  KHI RÀ SOÁT – ÁP DỤNG TỪ THÁNG 11/2026</div>
+      <div id="table1Container"></div>
+
+      <div class="section-title">Định mức khâu dán máy lấy từ kết quả chạy thực tế của chính tổ dán máy từ tháng 6/2026 trở về trước – Giai đoạn lương khoán sản phẩm</div>
+      <div id="table2Container"></div>
+
+      <div class="footer-note">Các thắc mắc cần giải đáp vui lòng liên hệ với Phòng SXSI – Sông Lam Pack.</div>
+    </section>
+  </main>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyuEElVItPmmtqrGLrH8ZQAoDK6bqBGpLIxMUXXSx6kyohhNmV57QXmjlyW4NAQS5KseQ/exec";
+    const CACHE_KEY = "SL_DAN_MAY_CACHE_V1";
+
+    let db = { file1: [], file2: [], updatedAt: "" };
+
+    const norm = (v) => String(v ?? "").trim().toLowerCase();
+    const esc = (v) => String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+    function updateStatus(text, isErr = false) {
+      const el = document.getElementById("syncStatus");
+      el.textContent = text;
+      const badge = document.getElementById("countBadge");
+      badge.textContent = `File 1: ${db.file1.length} | File 2: ${db.file2.length}`;
+      badge.classList.toggle("err", isErr);
+    }
+
+    async function loadData(forceNetwork = false) {
+      if (!forceNetwork) {
+        try {
+          const cached = localStorage.getItem(CACHE_KEY);
+          if (cached) {
+            db = JSON.parse(cached);
+            updateStatus(`Đang dùng dữ liệu lưu tạm (cập nhật: ${db.updatedAt || "không rõ"})`);
+            renderResults(document.getElementById("searchInput").value);
+          }
+        } catch (_) {}
+      }
+
+      updateStatus("Đang tải dữ liệu mới nhất từ Google Sheets...");
+      try {
+        const res = await fetch(`${WEB_APP_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        db = {
+          file1: Array.isArray(payload.file1) ? payload.file1 : [],
+          file2: Array.isArray(payload.file2) ? payload.file2 : [],
+          updatedAt: payload.updatedAt || new Date().toLocaleString("vi-VN")
+        };
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(db)); } catch (_) {}
+        updateStatus(`Đã đồng bộ Google Sheets lúc: ${new Date(db.updatedAt).toLocaleString("vi-VN")}`);
+        renderResults(document.getElementById("searchInput").value);
+      } catch (err) {
+        updateStatus(`Không tải được dữ liệu trực tiếp (${err.message}). Đang hiển thị bản lưu tạm nếu có.`, true);
+        renderResults(document.getElementById("searchInput").value);
+      }
+    }
+
+    function renderTable(headers, rows) {
+      const ths = headers.map(h => `<th>${esc(h)}</th>`).join("");
+      const trs = rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+      return `<div class="table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    function renderResults(rawQuery) {
+      const q = norm(rawQuery);
+      const t1 = document.getElementById("table1Container");
+      const t2 = document.getElementById("table2Container");
+
+      if (!q) {
+        t1.innerHTML = `<div class="alert-box">Vui lòng nhập Tên sản phẩm hoặc Mã sản phẩm để tra cứu.</div>`;
+        t2.innerHTML = `<div class="alert-box">Vui lòng nhập Tên sản phẩm hoặc Mã sản phẩm để tra cứu.</div>`;
+        return;
+      }
+
+      const matches1 = db.file1.filter(r => norm(r[0]).includes(q) || norm(r[1]).includes(q));
+      const matches2 = db.file2.filter(r => norm(r[0]).includes(q) || norm(r[1]).includes(q) || norm(r[22]).includes(q));
+
+      if (!matches1.length) {
+        t1.innerHTML = `<div class="alert-box">Chưa có dữ liệu/Chưa rà soát định mức)</div>`;
+      } else {
+        const h1 = [
+          "Tên sản phẩm",
+          "Mã sản phẩm",
+          "Lệnh tham chiếu khi rà soát định mức",
+          "Năng suất chạy ĐM (pcs/h) – Không gồm setup",
+          "Năng suất mục tiêu ĐM (pcs/h) – Đã gồm setup",
+          "Thời gian setup ĐM (phút)",
+          "Ghi chú",
+          "Máy dán chuyên",
+          "Máy dán backup",
+          "Năng suất theo quy trình công nghệ cũ từ 2026 trở về trước (pcs/h)"
+        ];
+        const rows1 = matches1.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]]);
+        t1.innerHTML = renderTable(h1, rows1);
+      }
+
+      if (!matches2.length) {
+        t2.innerHTML = `<div class="alert-box">Chưa có dữ liệu quá khứ giai đoạn lương khoán của mặt hàng tra cứu</div>`;
+      } else {
+        const h2 = [
+          "Mã sản phẩm",
+          "Tên sản phẩm",
+          "Năng suất THỰC TẾ cũ (PCS/h, gồm setup)",
+          "Năng suất MỤC TIÊU trên QTCN cũ (PCS/h)",
+          "Số lần dán đã quá khứ",
+          "Tổng số pcs đã dán",
+          "Thời gian setup trung  bình (phút)",
+          "Thời gian chỉnh máy trung bình (phút)",
+          "Năng suất chạy quá khứ (pcs/h) – Không gồm setup",
+          "Tên hàng trên quy trình công nghệ gốc/Tên hàng quá khứ"
+        ];
+        const rows2 = matches2.map(r => [r[0], r[1], r[2], r[3], r[7], r[8], r[9], r[10], r[20], r[22]]);
+        t2.innerHTML = renderTable(h2, rows2);
+      }
+    }
+
+    document.getElementById("btnRefresh").addEventListener("click", () => loadData(true));
+    document.getElementById("btnSearch").addEventListener("click", () => renderResults(document.getElementById("searchInput").value));
+    document.getElementById("btnClear").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      renderResults("");
+    });
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") renderResults(e.target.value);
+    });
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const q = btn.getAttribute("data-q") || "";
+        document.getElementById("searchInput").value = q;
+        renderResults(q);
+      });
+    });
+
+    loadData(false);
+  </script>
+</body>
+</html>
