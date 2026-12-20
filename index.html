@@ -296,4 +296,188 @@
         displayLabel,
         ...getHistory().filter(x => stripDiacritics(x) !== stripDiacritics(displayLabel))
       ].slice(0, 6);
-      try { localStorage.setItem(HISTORY_
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch (_) {}
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      const wrap = document.getElementById("historyWrap");
+      const box = document.getElementById("historyChips");
+      if (!list.length) { wrap.style.display = "none"; return; }
+      wrap.style.display = "flex";
+      box.innerHTML = list.map(item =>
+        `<button class="chip history" type="button" data-h="${esc(item)}">${esc(item)}</button>`
+      ).join("");
+      box.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const val = btn.getAttribute("data-h") || "";
+          document.getElementById("searchInput").value = val;
+          hideSuggest();
+          renderResults(val, false);
+        });
+      });
+    }
+
+    function hideSuggest() {
+      document.getElementById("suggestList").style.display = "none";
+    }
+
+    function renderSuggest(query) {
+      const listEl = document.getElementById("suggestList");
+      const q = String(query || "").trim();
+      if (q.length < 2) { hideSuggest(); return; }
+
+      const hits = catalog
+        .filter(item => matchesQuery(`${item.name} ${item.code}`, q))
+        .slice(0, 12);
+
+      if (!hits.length) {
+        listEl.innerHTML = `<div class="suggest-item"><div class="suggest-code">Không có gợi ý khớp. Vẫn có thể bấm Tra cứu.</div></div>`;
+        listEl.style.display = "block";
+        return;
+      }
+
+      listEl.innerHTML = hits.map(item => `
+        <div class="suggest-item" data-val="${esc(item.code || item.name)}">
+          <div class="suggest-name">${esc(item.name || "(Không có tên)")}</div>
+          <div class="suggest-code">Mã: ${esc(item.code || "-")}</div>
+        </div>
+      `).join("");
+      listEl.style.display = "block";
+
+      listEl.querySelectorAll(".suggest-item").forEach(el => {
+        el.addEventListener("click", () => {
+          const val = el.getAttribute("data-val") || "";
+          document.getElementById("searchInput").value = val;
+          hideSuggest();
+          renderResults(val, true);
+        });
+      });
+    }
+
+    async function loadData(forceNetwork = false) {
+      if (!forceNetwork) {
+        try {
+          const cached = localStorage.getItem(CACHE_KEY);
+          if (cached) {
+            db = JSON.parse(cached);
+            buildCatalog();
+            updateStatus(`Đang dùng bản lưu tạm (${db.updatedAt || "không rõ"})`);
+            renderResults(document.getElementById("searchInput").value, false);
+          }
+        } catch (_) {}
+      }
+
+      updateStatus("Đang đồng bộ Google Sheets...");
+      try {
+        const res = await fetch(`${WEB_APP_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        db = {
+          file1: Array.isArray(payload.file1) ? payload.file1 : [],
+          file2: Array.isArray(payload.file2) ? payload.file2 : [],
+          updatedAt: payload.updatedAt || new Date().toISOString()
+        };
+        buildCatalog();
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(db)); } catch (_) {}
+        updateStatus(`Đã đồng bộ Google Sheets lúc: ${new Date(db.updatedAt).toLocaleString("vi-VN")}`);
+        renderResults(document.getElementById("searchInput").value, false);
+      } catch (err) {
+        updateStatus(`Lỗi đồng bộ (${err.message}). Đang dùng bản lưu tạm nếu có.`, true);
+        renderResults(document.getElementById("searchInput").value, false);
+      }
+    }
+
+    function renderTable(headers, rows) {
+      const ths = headers.map(h => `<th>${esc(h)}</th>`).join("");
+      const trs = rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+      return `<div class="table-wrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    function renderResults(rawQuery, shouldSaveHistory = true) {
+      const q = String(rawQuery || "").trim();
+      const t1 = document.getElementById("table1Container");
+      const t2 = document.getElementById("table2Container");
+
+      if (!q) {
+        t1.innerHTML = `<div class="alert-box">Vui lòng nhập Tên sản phẩm hoặc Mã sản phẩm để tra cứu.</div>`;
+        t2.innerHTML = `<div class="alert-box">Vui lòng nhập Tên sản phẩm hoặc Mã sản phẩm để tra cứu.</div>`;
+        return;
+      }
+
+      if (shouldSaveHistory) saveHistory(q);
+
+      const matches1 = db.file1.filter(r => matchesQuery(r[0], q) || matchesQuery(r[1], q));
+      const matches2 = db.file2.filter(r => matchesQuery(r[0], q) || matchesQuery(r[1], q) || matchesQuery(r[22], q));
+
+      if (!matches1.length) {
+        t1.innerHTML = `<div class="alert-box">Chưa có dữ liệu/Chưa rà soát định mức)</div>`;
+      } else {
+        const h1 = [
+          "Tên sản phẩm",
+          "Mã sản phẩm",
+          "Lệnh tham chiếu khi rà soát định mức",
+          "Năng suất chạy ĐM (pcs/h) – Không gồm setup",
+          "Năng suất mục tiêu ĐM (pcs/h) – Đã gồm setup",
+          "Thời gian setup ĐM (phút)",
+          "Ghi chú",
+          "Máy dán chuyên",
+          "Máy dán backup",
+          "Năng suất theo quy trình công nghệ cũ từ 2026 trở về trước (pcs/h)"
+        ];
+        const rows1 = matches1.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]]);
+        t1.innerHTML = renderTable(h1, rows1);
+      }
+
+      if (!matches2.length) {
+        t2.innerHTML = `<div class="alert-box">Chưa có dữ liệu quá khứ giai đoạn lương khoán của mặt hàng tra cứu</div>`;
+      } else {
+        const h2 = [
+          "Mã sản phẩm",
+          "Tên sản phẩm",
+          "Năng suất THỰC TẾ cũ (PCS/h, gồm setup)",
+          "Năng suất MỤC TIÊU trên QTCN cũ (PCS/h)",
+          "Số lần dán đã quá khứ",
+          "Tổng số pcs đã dán",
+          "Thời gian setup trung  bình (phút)",
+          "Thời gian chỉnh máy trung bình (phút)",
+          "Năng suất chạy quá khứ (pcs/h) – Không gồm setup",
+          "Tên hàng trên quy trình công nghệ gốc/Tên hàng quá khứ"
+        ];
+        const rows2 = matches2.map(r => [r[0], r[1], r[2], r[3], r[7], r[8], r[9], r[10], r[20], r[22]]);
+        t2.innerHTML = renderTable(h2, rows2);
+      }
+    }
+
+    const searchInput = document.getElementById("searchInput");
+    searchInput.addEventListener("input", (e) => renderSuggest(e.target.value));
+    searchInput.addEventListener("focus", (e) => renderSuggest(e.target.value));
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { hideSuggest(); renderResults(e.target.value, true); }
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box-wrap")) hideSuggest();
+    });
+
+    document.getElementById("btnRefresh").addEventListener("click", () => loadData(true));
+    document.getElementById("btnSearch").addEventListener("click", () => { hideSuggest(); renderResults(searchInput.value, true); });
+    document.getElementById("btnClear").addEventListener("click", () => {
+      searchInput.value = "";
+      hideSuggest();
+      renderResults("", false);
+    });
+    document.querySelectorAll(".chip[data-q]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const q = btn.getAttribute("data-q") || "";
+        searchInput.value = q;
+        hideSuggest();
+        renderResults(q, true);
+      });
+    });
+
+    renderHistory();
+    loadData(false);
+  </script>
+</body>
+</html>
